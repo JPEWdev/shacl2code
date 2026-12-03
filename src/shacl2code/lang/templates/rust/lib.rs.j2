@@ -2178,8 +2178,8 @@ impl SHACLObjectSet {
                 }
             });
         }
-        for idx in 0..self.objects.len() {
-            index_nested(&self.objects[idx], &mut id_map, idx);
+        for (idx, o) in self.objects.iter().enumerate().take(self.objects.len()) {
+            index_nested(o, &mut id_map, idx);
         }
 
         // Clone objects that have IDs so they can be used for linking

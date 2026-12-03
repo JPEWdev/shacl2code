@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 import ast
+import collections.abc
 import hashlib
 import importlib
 import json
@@ -24,7 +25,11 @@ import pytest
 
 import rdflib
 
-from shacl2code.lang.python import SHACLOBJECT_RESERVED_WORDS
+from shacl2code.lang.python import (
+    SHACLOBJECT_RESERVED_WORDS,
+    is_effectively_extensible,
+)
+from shacl2code.model import Class
 
 from testfixtures import jsonvalidation, timetests
 
@@ -70,6 +75,33 @@ def shacl2code_generate(args, python_args, outfile):
     # Add a py.typed file for type checking
     (outfile / "py.typed").touch()
     return p
+
+
+def run_stubtest(tmp_path, module_name):
+    """Run stubtest on the generated package tmp_path/module_name."""
+    pythonpath = os.environ.get("PYTHONPATH")
+    if pythonpath:
+        pythonpath = os.pathsep.join([str(tmp_path), pythonpath])
+    else:
+        pythonpath = str(tmp_path)
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = pythonpath
+
+    # No --ignore-missing-stub: a new public symbol must get a stub.
+    # No --ignore-unused-allowlist: a stale allowlist entry must be
+    # removed instead of silently hiding whatever it matches next.
+    subprocess.run(
+        [
+            "stubtest",
+            module_name,
+            "--allow",
+            DATA_DIR / "stubtest" / "allow.txt",
+        ],
+        encoding="utf-8",
+        check=True,
+        env=env,
+    )
 
 
 @pytest.fixture(scope="module")
@@ -235,30 +267,7 @@ class TestCheckType:
         """
         output_dir = tmp_path / "pymodel"
         shacl2code_generate(args, python_args, output_dir)
-
-        pythonpath = os.environ.get("PYTHONPATH")
-        if pythonpath:
-            pythonpath = os.pathsep.join([str(tmp_path), pythonpath])
-        else:
-            pythonpath = str(tmp_path)
-
-        env = os.environ.copy()
-        env["PYTHONPATH"] = pythonpath
-
-        # No --ignore-missing-stub: a new public symbol must get a stub.
-        # No --ignore-unused-allowlist: a stale allowlist entry must be
-        # removed instead of silently hiding whatever it matches next.
-        subprocess.run(
-            [
-                "stubtest",
-                "pymodel",
-                "--allow",
-                DATA_DIR / "stubtest" / "allow.txt",
-            ],
-            encoding="utf-8",
-            check=True,
-            env=env,
-        )
+        run_stubtest(tmp_path, "pymodel")
 
     def test_pyrefly(self, tmp_path, args, python_args):
         """
@@ -310,6 +319,49 @@ class TestCheckType:
         )
 
 
+EXTENSIBLE_DERIVED_MODEL = DATA_DIR / "extensible-derived.ttl"
+
+
+def test_stubtest_extensible_derived(tmp_path):
+    """A subclass of an extensible class accepts typ in its stub, as at runtime."""
+    output_dir = tmp_path / "extdrvmodel"
+    shacl2code_generate(["--input", EXTENSIBLE_DERIVED_MODEL], [], output_dir)
+    run_stubtest(tmp_path, "extdrvmodel")
+
+
+def _class(_id, parent_ids=(), is_extensible=False):
+    return Class(
+        _id=_id,
+        clsname=[_id],
+        parent_ids=list(parent_ids),
+        derived_ids=[],
+        properties=[],
+        is_extensible=is_extensible,
+    )
+
+
+def test_is_effectively_extensible():
+    """Extensible if the class or any ancestor, through any parent, is."""
+    base = _class("base", is_extensible=True)
+    mid = _class("mid", parent_ids=["base"])
+    leaf = _class("leaf", parent_ids=["mid"])
+    unrelated = _class("unrelated")
+    second = _class("second", parent_ids=["unrelated", "base"])
+    classes = {
+        "base": base,
+        "mid": mid,
+        "leaf": leaf,
+        "unrelated": unrelated,
+        "second": second,
+    }
+
+    assert is_effectively_extensible(base, classes)
+    assert is_effectively_extensible(mid, classes)
+    assert is_effectively_extensible(leaf, classes)
+    assert is_effectively_extensible(second, classes)
+    assert not is_effectively_extensible(unrelated, classes)
+
+
 @pytest.fixture
 def python_usage_script(python_model_env, tmp_path):
     env, module_name = python_model_env
@@ -317,7 +369,7 @@ def python_usage_script(python_model_env, tmp_path):
     script_path = tmp_path / "script.py"
     script_path.write_text(textwrap.dedent(f"""
             #! /usr/bin/env python3
-            from typing import ClassVar, Iterable, List, Union
+            from typing import ClassVar, Iterable, List, MutableSequence, Sequence, Union
             import {module_name}
 
             print({module_name}.enumType.foo)
@@ -345,6 +397,16 @@ def python_usage_script(python_model_env, tmp_path):
 
             def test4(lst: Iterable[{module_name}.SHACLObject]) -> List[{module_name}.SHACLObject]:
                 return sorted(lst)
+
+            def take_seq(s: Sequence[str]) -> int:
+                return len(s)
+
+            def take_mutseq(s: MutableSequence[str]) -> None:
+                s.append("x")
+
+            def test5(o: {module_name}.test_class) -> int:
+                take_mutseq(o.test_class_string_list_prop)
+                return take_seq(o.test_class_string_list_prop)
             """))
 
     # Validate the script runs
@@ -374,7 +436,7 @@ class TestUsageType:
     def test_pyrefly(self, python_usage_script):
         env, script_path = python_usage_script
         subprocess.run(
-            ["pyrefly", "check", script_path],
+            ["pyrefly", "check", "-p", "default", script_path],
             encoding="utf-8",
             env=env,
             check=True,
@@ -1398,6 +1460,58 @@ def test_list_prop_validation(model, prop, value, expect):
             assert getattr(c, prop) == expect
 
 
+def test_list_proxy_sequence(model):
+    c = model.test_class()
+    lst = c.test_class_string_list_prop
+    assert isinstance(lst, collections.abc.Sequence)
+    assert isinstance(lst, collections.abc.MutableSequence)
+    assert not hasattr(lst, "__dict__")
+
+    lst.extend(["a", "b", "c"])
+    lst += ["d"]
+    assert lst == ["a", "b", "c", "d"]
+    assert lst.index("c") == 2
+    assert lst.count("a") == 1
+    assert lst.pop() == "d"
+    assert lst.pop(0) == "a"
+    lst.remove("b")
+    assert lst == ["c"]
+    lst.reverse()
+    lst.clear()
+    assert len(lst) == 0
+
+    # += through the attribute goes via the property setter
+    c.test_class_string_list_prop = ["a"]
+    c.test_class_string_list_prop += ["b", "c"]
+    assert c.test_class_string_list_prop == ["a", "b", "c"]
+    with pytest.raises(model.ValidationError):
+        c.test_class_string_list_prop += [1]
+
+    # Mixin methods validate element types
+    for fn in (
+        lambda: lst.__iadd__([1]),
+        lambda: lst.extend([1]),
+        lambda: lst.insert(0, 1),
+        lambda: lst.append(1),
+    ):
+        with pytest.raises(model.ValidationError):
+            fn()
+    assert len(lst) == 0
+
+
+def test_list_proxy_slice_assign_from_iterator(model):
+    c = model.test_class()
+    lst = c.test_class_string_list_prop
+    lst.extend(["a", "b", "c"])
+
+    lst[1:] = (s for s in ["x", "y"])
+    assert lst == ["a", "x", "y"]
+
+    with pytest.raises(model.ValidationError):
+        lst[:] = iter(["ok", 1])
+    assert lst == ["a", "x", "y"]
+
+
 @timetests.datetime_decode_tests()
 def test_datetime_from_string(model, value, expect):
     p = model.DateTimeProp()
@@ -1696,6 +1810,41 @@ def test_enum_named_individuals(model):
     for name, value in model.enumType.NAMED_INDIVIDUALS.items():
         c.test_class_enum_prop = value
         assert getattr(model.enumType, name) == value
+
+
+@pytest.mark.parametrize(
+    "checker",
+    [
+        ["mypy"],
+        ["pyright"],
+        ["pyrefly", "check", "-p", "default"],
+    ],
+)
+def test_named_individual_is_class_variable(python_model_env, tmp_path, checker):
+    """
+    The binding stores each named individual as an IRI string on its class.
+    Assigning one through an instance raises at runtime, so type checkers
+    must reject it too.
+    """
+    env, module_name = python_model_env
+    script_path = tmp_path / "script.py"
+    script_path.write_text(textwrap.dedent(f"""\
+        import {module_name}
+
+        print({module_name}.test_class.named)
+        o = {module_name}.test_class()
+        o.named = "x"
+        """))
+
+    p = subprocess.run(
+        checker + [str(script_path)],
+        encoding="utf-8",
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    assert p.returncode != 0, p.stdout
+    assert re.search(r"script\.py:5\b", p.stdout), p.stdout
 
 
 def test_mandatory_properties(model, tmp_path):

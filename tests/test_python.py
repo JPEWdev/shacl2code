@@ -2200,16 +2200,36 @@ def test_missing_ids(model, roundtrip):
 
 
 def test_deprecated_class(model):
-    with pytest.deprecated_call():
+    with pytest.deprecated_call() as w:
         model.test_deprecated_class()
+    assert w[0].filename == __file__
 
 
 def test_deprecated_property(model):
     with pytest.warns(DeprecationWarning):
         c = model.test_deprecated_class()
 
-    with pytest.deprecated_call():
+    with pytest.deprecated_call() as w:
         c.test_deprecated_class_deprecated_string_prop = "foo"
+    assert w[0].filename == __file__
+
+    with pytest.deprecated_call() as w:
+        model.test_deprecated_class(test_deprecated_class_deprecated_string_prop="foo")
+    assert all(r.filename == __file__ for r in w)
+
+
+def test_deprecated_read_warns_at_caller(model, tmp_path):
+    with pytest.deprecated_call():
+        c = model.test_deprecated_class(
+            test_deprecated_class_deprecated_string_prop="x"
+        )
+    f = tmp_path / "out.json"
+    with f.open("wb") as fp:
+        model.JSONLDSerializer().write(model.SHACLObjectSet([c]), fp)
+
+    with pytest.deprecated_call() as w, f.open("rb") as fp:
+        model.JSONLDDeserializer().read(fp, model.SHACLObjectSet())
+    assert all(r.filename == __file__ for r in w)
 
 
 @jsonvalidation.context_tests()
@@ -2658,8 +2678,9 @@ def test_ontology(model):
 def test_prerelease_warning(model):
     model.SHACL2CODE_TEST.is_prerelease = True
 
-    with pytest.warns(FutureWarning):
+    with pytest.warns(FutureWarning) as w:
         model.test_class()
+    assert w[0].filename == __file__
 
 
 def test_pre_release_cli_option(tmp_path_factory, test_context_url):

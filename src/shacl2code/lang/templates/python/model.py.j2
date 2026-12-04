@@ -910,6 +910,19 @@ _USE_SLOTS = {{ use_slots }}
 _DC_KWARGS = {"slots": True} if _USE_SLOTS and sys.version_info >= (3, 10) else {}
 
 
+def _caller_stacklevel() -> int:
+    """Stack level of the nearest caller outside this module, for warnings.
+
+    Python 3.12+ can do this with warnings.warn(skip_file_prefixes=...).
+    """
+    level = 1
+    frame = sys._getframe(1)
+    while frame.f_back is not None and frame.f_globals.get("__name__") == __name__:
+        frame = frame.f_back
+        level += 1
+    return level
+
+
 __WARNED_ONTOLOGIES: set[str] = set()
 
 
@@ -918,6 +931,7 @@ def _warn_ontology(o: Ontology) -> None:
         warnings.warn(
             f"Ontology '{o.iri}' is a pre-release version and may change in the future",
             FutureWarning,
+            stacklevel=_caller_stacklevel(),
         )
         __WARNED_ONTOLOGIES.add(o.iri)
 
@@ -1176,7 +1190,9 @@ class SHACLObject(metaclass=SHACLObjectMeta):
 
         if self.__class__.IS_DEPRECATED:
             warnings.warn(
-                f"{self.__class__.__name__} is deprecated", DeprecationWarning
+                f"{self.__class__.__name__} is deprecated",
+                DeprecationWarning,
+                stacklevel=_caller_stacklevel(),
             )
 
         if self.ONTOLOGY:
@@ -1259,6 +1275,7 @@ class SHACLObject(metaclass=SHACLObjectMeta):
             warnings.warn(
                 f"{self.__class__.__name__}.{p.pyname} is deprecated",
                 DeprecationWarning,
+                stacklevel=_caller_stacklevel(),
             )
         object.__setattr__(self, p.pyname, p.prop.set(value))
 

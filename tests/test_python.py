@@ -2685,6 +2685,7 @@ def test_pre_release_cli_option(tmp_path_factory, test_context_url):
     try:
         m = importlib.import_module(module_name)
         assert m.SHACL2CODE_TEST.is_prerelease is True
+        assert m.IS_PRERELEASE is True
     finally:
         sys.path.remove(str(tmp_directory))
         for mod in list(sys.modules):
@@ -2729,6 +2730,7 @@ def test_no_pre_release_cli_option(tmp_path, test_context_url):
     try:
         m = importlib.import_module(module_name)
         assert m.SHACL2CODE_TEST.is_prerelease is True
+        assert m.IS_PRERELEASE is True
     finally:
         sys.path.remove(str(tmp_path))
 
@@ -2753,6 +2755,7 @@ def test_no_pre_release_cli_option(tmp_path, test_context_url):
     try:
         m = importlib.import_module(module_name_no)
         assert m.SHACL2CODE_TEST.is_prerelease is False
+        assert m.IS_PRERELEASE is False
     finally:
         sys.path.remove(str(tmp_path))
 
@@ -2845,6 +2848,7 @@ def test_pre_release_annotations_cases(tmp_path, test_context_url):
             assert (
                 m.SHACL2CODE_TEST.is_prerelease is expected
             ), f"Failed for case {idx}: {annotations}"
+            assert m.IS_PRERELEASE is expected, f"Failed for case {idx}: {annotations}"
         finally:
             sys.path.remove(str(tmp_path))
 

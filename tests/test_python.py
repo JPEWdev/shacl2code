@@ -2199,17 +2199,48 @@ def test_missing_ids(model, roundtrip):
     }
 
 
+def _next_line():
+    """File and next line of the caller, where a warning should point."""
+    f = sys._getframe(1)
+    return (f.f_code.co_filename, f.f_lineno + 1)
+
+
 def test_deprecated_class(model):
-    with pytest.deprecated_call():
+    with pytest.deprecated_call() as w:
+        loc = _next_line()
         model.test_deprecated_class()
+    assert [(r.filename, r.lineno) for r in w] == [loc]
 
 
 def test_deprecated_property(model):
     with pytest.warns(DeprecationWarning):
         c = model.test_deprecated_class()
 
-    with pytest.deprecated_call():
+    with pytest.deprecated_call() as w:
+        loc = _next_line()
         c.test_deprecated_class_deprecated_string_prop = "foo"
+    assert [(r.filename, r.lineno) for r in w] == [loc]
+
+    # Class and property warnings
+    with pytest.deprecated_call() as w:
+        loc = _next_line()
+        model.test_deprecated_class(test_deprecated_class_deprecated_string_prop="foo")
+    assert [(r.filename, r.lineno) for r in w] == [loc, loc]
+
+
+def test_deprecated_read_warns_at_caller(model, tmp_path):
+    with pytest.deprecated_call():
+        c = model.test_deprecated_class(
+            test_deprecated_class_deprecated_string_prop="x"
+        )
+    f = tmp_path / "out.json"
+    with f.open("wb") as fp:
+        model.JSONLDSerializer().write(model.SHACLObjectSet([c]), fp)
+
+    with pytest.deprecated_call() as w, f.open("rb") as fp:
+        loc = _next_line()
+        model.JSONLDDeserializer().read(fp, model.SHACLObjectSet())
+    assert [(r.filename, r.lineno) for r in w] == [loc, loc]
 
 
 @jsonvalidation.context_tests()
@@ -2658,8 +2689,10 @@ def test_ontology(model):
 def test_prerelease_warning(model):
     model.SHACL2CODE_TEST.is_prerelease = True
 
-    with pytest.warns(FutureWarning):
+    with pytest.warns(FutureWarning) as w:
+        loc = _next_line()
         model.test_class()
+    assert [(r.filename, r.lineno) for r in w] == [loc]
 
 
 def test_pre_release_cli_option(tmp_path_factory, test_context_url):

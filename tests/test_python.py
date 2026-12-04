@@ -449,6 +449,7 @@ class TestUsageType:
         "o.link_class_link_list_prp",
         "{module}.link_clas",
     ],
+    ids=["instance-attr", "module-attr"],
 )
 @pytest.mark.parametrize(
     "checker",
@@ -473,13 +474,14 @@ def test_usage_type_error(python_model_env, tmp_path, checker, mistake):
     )
 
     p = subprocess.run(
-        checker + [script_path],
+        checker + [str(script_path)],
         encoding="utf-8",
         env=env,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
     )
     assert p.returncode != 0, p.stdout
-    assert "script.py:5" in p.stdout, p.stdout
+    assert re.search(r"script\.py:5\b", p.stdout), p.stdout
 
 
 def check_file(p, expect, digest):

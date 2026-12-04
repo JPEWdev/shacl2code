@@ -61,6 +61,7 @@ __all__ = [
     "EnumProp",
     "FloatProp",
     "IRIProp",
+    "IS_PRERELEASE",
     "IntegerProp",
     "JSONLDDecoder",
     "JSONLDDeserializer",
@@ -903,6 +904,8 @@ def is_blank_node(s: Any) -> bool:
 _USE_SLOTS = {{ use_slots }}
 {% if version_str %}VERSION_STRING = "{{ version_str }}"{% endif %}
 {% if version %}VERSION = {{ version }}{% endif %}
+# Whether any ontology in this binding is a pre-release
+IS_PRERELEASE = {{ ontologies | selectattr("is_prerelease") | list | length > 0 }}
 {{ '"' }}{{ '"' }}{{ '"' }}Format Guard"""
 # fmt: on
 

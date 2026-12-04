@@ -2760,6 +2760,44 @@ def test_no_pre_release_cli_option(tmp_path, test_context_url):
         sys.path.remove(str(tmp_path))
 
 
+ONTOLOGY_A = """<http://example.org/a> a owl:Ontology ;
+    rdfs:label "onto a" ; sh-to-code:isPreRelease false ."""
+ONTOLOGY_B = """<http://example.org/b> a owl:Ontology ;
+    rdfs:label "onto b" ; sh-to-code:isPreRelease true ."""
+
+
+@pytest.mark.parametrize(
+    "name,ontologies,expected",
+    [
+        ("none", "", False),
+        ("one_of_two", ONTOLOGY_A + "\n" + ONTOLOGY_B, True),
+    ],
+)
+def test_is_prerelease_any_ontology(
+    tmp_path, test_context_url, name, ontologies, expected
+):
+    """IS_PRERELEASE is True when any ontology in the binding is a pre-release."""
+    ttl_file = tmp_path / "onto.ttl"
+    ttl_file.write_text(
+        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix sh-to-code: <https://jpewdev.github.io/shacl2code/schema#> .\n"
+        + ontologies
+    )
+    module_name = f"pymodel_prerelease_{name}"
+    shacl2code_generate(
+        ["--input", str(ttl_file), "--context", test_context_url],
+        ["--version", MODEL_VERSION],
+        tmp_path / module_name,
+    )
+
+    sys.path.append(str(tmp_path))
+    try:
+        assert importlib.import_module(module_name).IS_PRERELEASE is expected
+    finally:
+        sys.path.remove(str(tmp_path))
+
+
 def test_pre_release_annotations_cases(tmp_path, test_context_url):
     # The number in the comment indicates the precedence of the annotation.
     # 1 is the highest precedence (force by command line option)

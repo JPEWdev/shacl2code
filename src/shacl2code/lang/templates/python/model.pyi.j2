@@ -52,6 +52,7 @@ __all__ = [
     "EnumProp",
     "FloatProp",
     "IRIProp",
+    "IS_PRERELEASE",
     "IntegerProp",
     "JSONLDDecoder",
     "JSONLDDeserializer",
@@ -419,6 +420,7 @@ def is_blank_node(s: Any) -> bool: ...
 """Format Guard{{ '"' }}{{ '"' }}{{ '"' }}
 {% if version_str %}VERSION_STRING: str{% endif %}
 {% if version %}VERSION: Tuple[Union[int, str], ...]{% endif %}
+IS_PRERELEASE: bool
 {{ '"' }}{{ '"' }}{{ '"' }}Format Guard"""
 # fmt: on
 

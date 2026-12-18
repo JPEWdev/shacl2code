@@ -446,19 +446,17 @@ class TestUsageType:
 @pytest.mark.parametrize(
     "mistake",
     [
-        "o.link_class_link_list_prp",
-        "{module}.link_clas",
+        pytest.param("o.link_class_link_list_prp", id="instance-attr"),
+        pytest.param("{module}.link_clas", id="module-attr"),
     ],
-    ids=["instance-attr", "module-attr"],
 )
 @pytest.mark.parametrize(
     "checker",
     [
-        ["mypy"],
-        ["pyright"],
-        ["pyrefly", "check", "-p", "default"],
+        pytest.param(["mypy"], id="mypy"),
+        pytest.param(["pyright"], id="pyright"),
+        pytest.param(["pyrefly", "check", "-p", "default"], id="pyrefly"),
     ],
-    ids=lambda c: c[0],
 )
 def test_usage_type_error(python_model_env, tmp_path, checker, mistake):
     """

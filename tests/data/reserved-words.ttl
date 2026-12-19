@@ -42,5 +42,17 @@
         sh:name "CLOSED" ;
         sh:path <prop/CLOSED> ;
         sh:maxCount 1
+    ],
+    [
+        sh:datatype xsd:string ;
+        sh:name "builtins" ;
+        sh:path <prop/builtins> ;
+        sh:maxCount 1
+    ],
+    [
+        sh:datatype xsd:string ;
+        sh:name "property" ;
+        sh:path <prop/property> ;
+        sh:maxCount 1
     ]
     .

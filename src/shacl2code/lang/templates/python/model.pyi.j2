@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import builtins as _builtins
 from abc import ABC, ABCMeta, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
@@ -907,15 +908,15 @@ class {{ varname(*class.clsname) }}(
         {%- if class.id_property or class.properties %}
         *,
         {%- if class.id_property %}
-        {{ class.id_property }}: Optional[str] = None,
+        {{ class.id_property }}: str = ...,
         {%- endif %}
         {%- for prop in class.properties %}
         {%- set is_list = prop_is_list(prop) %}
         {%- set ptype = prop_element_pytype(prop, classes) %}
         {%- if is_list %}
-        {{ varname(prop.varname) }}: Optional[Iterable[{{ ptype }}]] = None,
+        {{ varname(prop.varname) }}: Iterable[{{ ptype }}] = ...,
         {%- else %}
-        {{ varname(prop.varname) }}: Optional[{{ ptype }}] = None,
+        {{ varname(prop.varname) }}: {{ ptype }} = ...,
         {%- endif %}
         {%- endfor %}
         {%- endif %}
@@ -925,16 +926,14 @@ class {{ varname(*class.clsname) }}(
     {%- if class.id_property %}
     {{ class.id_property }}: Optional[str]
     {%- endif %}
+    {#- Unset scalars read as None and lists as []; writes reject None, so use del to unset. #}
     {%- for prop in class.properties %}
         {%- set is_list = prop_is_list(prop) %}
         {%- set ptype = prop_element_pytype(prop, classes) %}
         {%- if is_list %}
-    @property
-    def {{ varname(prop.varname) }}(self) -> ListProxy[{{ ptype }}]: ...
-    @{{ varname(prop.varname) }}.setter
-    def {{ varname(prop.varname) }}(self, value: Iterable[{{ ptype }}]) -> None: ...
+    {{- pymacros.stub_property(varname(prop.varname), "ListProxy[" ~ ptype ~ "]", "Iterable[" ~ ptype ~ "]") }}
         {%- else %}
-    {{ varname(prop.varname) }}: Optional[{{ ptype }}]
+    {{- pymacros.stub_property(varname(prop.varname), "Optional[" ~ ptype ~ "]", ptype) }}
         {%- endif %}
     {%- endfor %}
 

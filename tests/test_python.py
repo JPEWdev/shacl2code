@@ -444,6 +444,48 @@ class TestUsageType:
 
 
 @pytest.mark.parametrize(
+    "checker",
+    [
+        pytest.param(["mypy"], id="mypy"),
+        pytest.param(["pyright"], id="pyright"),
+        pytest.param(["pyrefly", "check", "-p", "default"], id="pyrefly"),
+    ],
+)
+def test_usage_context_managers(python_model_env, tmp_path, checker):
+    """
+    Context-manager methods can be used in a with statement by each type checker
+    """
+    env, module_name = python_model_env
+
+    script_path = tmp_path / "script.py"
+    script_path.write_text(
+        f"from {module_name} import DataPath, Decoder, Encoder\n\n\n"
+        "def f(p: DataPath, e: Encoder, d: Decoder) -> None:\n"
+        "    with p.push_path('a') as q, q.push_index(0):\n"
+        "        pass\n"
+        "    with e.write_list() as lst, lst.write_list_item() as item:\n"
+        "        item.write_string('a')\n"
+        "    with e.write_object('t', None, None, '_:a', None, False) as o:\n"
+        "        with o.write_property('p') as w:\n"
+        "            w.write_string('a')\n"
+        "    with e.write_object_list(), e.write_dict():\n"
+        "        pass\n"
+        "    with d.read_property('a') as v:\n"
+        "        if v is not None:\n"
+        "            v.read_string()\n"
+    )
+
+    p = subprocess.run(
+        checker + [str(script_path)],
+        encoding="utf-8",
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    assert p.returncode == 0, p.stdout
+
+
+@pytest.mark.parametrize(
     "mistake",
     [
         pytest.param("o.link_class_link_list_prp", id="instance-attr"),

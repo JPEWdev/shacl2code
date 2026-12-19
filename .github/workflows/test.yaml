@@ -90,7 +90,7 @@ jobs:
           # Black in this Python version must support all target-versions listed in pyproject.toml
           python-version: "3.14"
           cache: pip
-      - uses: psf/black@258e7dbf348bc23cb70b8cdf693481c04634ebcc # 26.10.1
+      - uses: psf/black@d90b523343f036139c25bec90a5f3cc13945b33f # 26.12.0
       - uses: py-actions/flake8@84ec6726560b6d5bd68f2a5bed83d62b52bb50ba # v2.3.0
       - name: Install dependencies
         run: |

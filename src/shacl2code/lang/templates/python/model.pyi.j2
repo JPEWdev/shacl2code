@@ -30,8 +30,8 @@ from typing import (
 )
 
 # Optional dependency: falls back to Any when rdflib is not installed
-from rdflib import Graph  # type: ignore[import-not-found]
-from rdflib.term import Node  # type: ignore[import-not-found]
+from rdflib import Graph  # type: ignore[import-not-found, unused-ignore]
+from rdflib.term import Node  # type: ignore[import-not-found, unused-ignore]
 
 # fmt: off
 """Format Guard{{ '"' }}{{ '"' }}{{ '"' }}
@@ -544,7 +544,9 @@ class Decoder(ABC):
 
 
 class SHACLObjectMeta(type):
-    def __new__(cls, name, bases, attrs): ...
+    def __new__(
+        cls, name: str, bases: Tuple[type, ...], attrs: Dict[str, Any]
+    ) -> SHACLObjectMeta: ...
 
 
 T_SHACLObject = TypeVar("T_SHACLObject", bound="SHACLObject")

@@ -260,6 +260,12 @@ class TestCheckType:
             encoding="utf-8",
             check=True,
         )
+        # The stub must be clean for users who run mypy --strict
+        subprocess.run(
+            ["mypy", "--strict", output_dir],
+            encoding="utf-8",
+            check=True,
+        )
 
     def test_stubtest(self, tmp_path, args, python_args):
         """

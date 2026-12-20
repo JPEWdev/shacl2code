@@ -190,6 +190,7 @@ MODEL_TESTS = (
             ["--include-main=no"],
             id="No main",
         ),
+        pytest.param(["--input", TEST_MODEL], ["--use-slots=no"], id="No slots"),
         pytest.param(["--input", TEST_MODEL], ["--version=1.0.0"], id="Version"),
         pytest.param(
             ["--input", TEST_MODEL, "--jss-signature", "signatures"],
@@ -2300,6 +2301,31 @@ def test_slots_yes(tmp_path):
     shacl2code_generate(["--input", TEST_MODEL], ["--use-slots", "yes"], output_dir)
     text = (output_dir / "model.py").read_text()
     assert "_USE_SLOTS = True" in text
+
+
+@pytest.mark.parametrize("slots", ["yes", "no"])
+def test_slots_parity(tmp_path, slots):
+    """
+    Classes keep their names, and properties read, write and unset the same,
+    with or without slots
+    """
+    shacl2code_generate(
+        ["--input", TEST_MODEL], [f"--use-slots={slots}"], tmp_path / "pymodel"
+    )
+    script = (
+        "import pymodel.model as m\n"
+        "assert all(getattr(getattr(m, n), '__name__', n) == n for n in m.__all__)\n"
+        "cs = m.SHACLObject.CLASSES.values()\n"
+        "assert all(hasattr(c, p) for c in cs for p in c._OBJ_PY_PROPS)\n"
+        "assert not any(hasattr(c.__new__(c), p) for c in cs for p in c._OBJ_PY_PROPS)\n"
+        "t = 'http://example.org/shacl2code-test/test-class'\n"
+        "o, k = m.SHACLObject.CLASSES[t](), t + '/string-scalar-prop'\n"
+        "o[k] = 'x'\n"
+        "assert o[k] == 'x'\n"
+        "del o[k]\n"
+        "assert o[k] is None\n"
+    )
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
 
 
 def test_slots_no(tmp_path):

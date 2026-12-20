@@ -962,6 +962,24 @@ class ClassProp:
     prop: Property = None  # type: ignore
 
 
+class _EmptySlot:
+    """
+    Class-level stand-in for a property when slots are off. Reads fall back
+    to the instance's value; a missing value raises AttributeError, as an
+    empty slot does.
+    """
+
+    __slots__ = ("name",)
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def __get__(self, obj: Any, objtype: Any = None) -> Any:
+        if obj is None:
+            return self
+        raise AttributeError(self.name)
+
+
 class SHACLObjectMeta(type):
     """Metaclass for SHACLObject that processes PROPERTIES, slots, and named individuals at class creation time."""
 
@@ -1036,6 +1054,11 @@ class SHACLObjectMeta(type):
                     | set(attrs.get("__slots__", ()))
                 )
             )
+        else:
+            # Values live in the instance __dict__; a class attribute per
+            # property, as slots provide, lets stub properties match at runtime
+            for pyname in py_properties:
+                attrs.setdefault(pyname, _EmptySlot(pyname))
 
         # Merge in the parent slots so that __setattr__ works properly
         for b in bases:

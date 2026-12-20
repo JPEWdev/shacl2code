@@ -448,6 +448,8 @@ class TestUsageType:
     [
         pytest.param("o.link_class_link_list_prp", id="instance-attr"),
         pytest.param("{module}.link_clas", id="module-attr"),
+        pytest.param("o.link_class_tag = None", id="set-none"),
+        pytest.param("{module}.link_class(link_class_tag=None)", id="init-none"),
     ],
 )
 @pytest.mark.parametrize(
@@ -460,7 +462,7 @@ class TestUsageType:
 )
 def test_usage_type_error(python_model_env, tmp_path, checker, mistake):
     """
-    A typo on a generated class or module is reported by each type checker
+    Misuse of a generated class or module is reported by each type checker
     """
     env, module_name = python_model_env
 
@@ -480,6 +482,43 @@ def test_usage_type_error(python_model_env, tmp_path, checker, mistake):
     )
     assert p.returncode != 0, p.stdout
     assert re.search(r"script\.py:5\b", p.stdout), p.stdout
+
+
+@pytest.mark.parametrize(
+    "checker",
+    [
+        pytest.param(["mypy"], id="mypy"),
+        pytest.param(["pyright"], id="pyright"),
+        pytest.param(["pyrefly", "check", "-p", "default"], id="pyrefly"),
+    ],
+)
+def test_usage_property_access(python_model_env, tmp_path, checker):
+    """
+    Reading, setting and deleting properties passes each type checker
+    """
+    env, module_name = python_model_env
+
+    script_path = tmp_path / "script.py"
+    script_path.write_text(
+        "from typing import Optional\n"
+        f"from {module_name} import link_class\n\n\n"
+        "def f(o: link_class) -> None:\n"
+        "    o.link_class_tag = 'a'\n"
+        "    t: Optional[str] = o.link_class_tag\n"
+        "    del o.link_class_tag\n"
+        "    o.link_class_link_list_prop = [o]\n"
+        "    del o.link_class_link_list_prop\n"
+        "    link_class(link_class_tag='a', link_class_link_list_prop=[o])\n"
+    )
+
+    p = subprocess.run(
+        checker + [str(script_path)],
+        encoding="utf-8",
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    assert p.returncode == 0, p.stdout
 
 
 def check_file(p, expect, digest):
@@ -2310,6 +2349,27 @@ def test_slots_no(tmp_path):
 
 
 RESERVED_WORDS_MODEL = DATA_DIR / "reserved-words.ttl"
+
+
+@pytest.mark.parametrize(
+    "checker",
+    [
+        pytest.param(["mypy"], id="mypy"),
+        pytest.param(["pyright"], id="pyright"),
+        pytest.param(["pyrefly", "check", "-p", "default"], id="pyrefly"),
+    ],
+)
+def test_reserved_words_type_check(tmp_path, checker):
+    """
+    The stub type-checks when member names shadow names it uses
+    """
+    output_dir = tmp_path / "pymodel"
+    shacl2code_generate(["--input", RESERVED_WORDS_MODEL], [], output_dir)
+    subprocess.run(
+        checker + [f for f in output_dir.iterdir() if f.suffix == ".pyi"],
+        encoding="utf-8",
+        check=True,
+    )
 
 
 def test_varname_reserved_words(tmp_path):

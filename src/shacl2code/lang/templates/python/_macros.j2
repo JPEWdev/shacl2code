@@ -11,3 +11,13 @@
     {%- endfor %}
     {{ '"' }}{{ '"' }}{{ '"' }}
 {%- endmacro %}
+{#- A stub property; get_type is what reads return, set_type what writes accept.
+    _builtins.property, since a member may be named "property" or "builtins". #}
+{% macro stub_property(name, get_type, set_type) %}
+    @_builtins.property
+    def {{ name }}(self) -> {{ get_type }}: ...
+    @{{ name }}.setter
+    def {{ name }}(self, value: {{ set_type }}) -> None: ...
+    @{{ name }}.deleter
+    def {{ name }}(self) -> None: ...
+{%- endmacro %}

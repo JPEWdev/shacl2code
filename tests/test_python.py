@@ -196,6 +196,9 @@ MODEL_TESTS = (
             [],
             id="JSS Signature",
         ),
+        pytest.param(
+            ["--input", DATA_DIR / "reserved-words.ttl"], [], id="No ontology"
+        ),
     ],
 )
 

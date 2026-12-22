@@ -3342,6 +3342,8 @@ CONTEXT_URLS: List[str] = [
     version="{{ o.version }}",
 {%- endif %}
 )
+{% else %}
+{#- No ontologies: keep the two blank lines PEP 8 wants before the first class #}
 {% endfor %}
 
 # CLASSES

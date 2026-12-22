@@ -30,6 +30,7 @@ from typing import (
     Iterable,
     Iterator,
     List,
+    Mapping,
     MutableSequence,
     Optional,
     Set,
@@ -202,6 +203,10 @@ class Property(ABC, Generic[T_PropV]):
                 path,
                 f"Value is not correctly formatted. Got '{self.to_string(path, value)}'",
             )
+
+    def normalize(self, value: Any) -> Any:
+        """Convert a value before it is validated and set"""
+        return value
 
     def set(self, value: Any) -> T_PropV:
         return cast(T_PropV, value)
@@ -729,6 +734,15 @@ class ListProp(Property[ListProxy[T_PropV]]):
 
     def init(self) -> ListProxy[T_PropV]:
         return ListProxy(self.prop)
+
+    def normalize(self, value: Any) -> Any:
+        # Copy other iterables once, so validate() and set() see the same items.
+        # Strings, mappings and objects are iterable but are not lists of values.
+        if not isinstance(
+            value, (list, ListProxy, str, bytes, bytearray, Mapping, SHACLObject)
+        ) and isinstance(value, Iterable):
+            return list(value)
+        return value
 
     def validate(self, path: DataPath, value: Any) -> None:
         super().validate(path, value)
@@ -1273,6 +1287,7 @@ class SHACLObject(metaclass=SHACLObjectMeta):
                         f"{self.__class__.__name__} ({id(self)}) Has invalid Property '{p.iri}' {value!r}. Must be a blank node or IRI",
                     )
 
+        value = p.prop.normalize(value)
         p.prop.validate(path, value)
         if p.deprecated:
             warnings.warn(
@@ -1755,12 +1770,10 @@ class SHACLExtensibleObject(SHACLObject):
         return self._ext_data[iri]
 
     def __setitem__(self, iri: str, value: Any) -> None:
-        try:
+        # Check the key first: a KeyError from reading the value must propagate
+        if iri in self._OBJ_IRI_PROPS or self.CLOSED:
             super().__setitem__(iri, value)
             return
-        except KeyError:
-            if self.CLOSED:
-                raise
 
         if not is_IRI(iri):
             raise KeyError(f"Key '{iri}' must be an IRI")

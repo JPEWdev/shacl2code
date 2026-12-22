@@ -1287,6 +1287,10 @@ def list_type_tests(name, *typ):
         (name, [object()], VALIDATION_ERROR),
         (name, lambda model: sum, VALIDATION_ERROR),
         (name, [sum], VALIDATION_ERROR),
+        (name, b"", VALIDATION_ERROR),
+        (name, bytearray(), VALIDATION_ERROR),
+        (name, {}, VALIDATION_ERROR),
+        (name, lambda model: model.test_class(), VALIDATION_ERROR),
         # Empty list is always allowed
         (name, [], []),
     ]
@@ -1308,6 +1312,36 @@ def list_type_tests(name, *typ):
         tests.append((name, ["foo"], VALIDATION_ERROR))
 
     return tests
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda: ("a", "b"), id="tuple"),
+        pytest.param(lambda: (x for x in "ab"), id="generator"),
+        pytest.param(lambda: map(str, "ab"), id="map"),
+    ],
+)
+def test_list_prop_from_iterable(model, make):
+    """
+    A list property set from any iterable reads back as a list
+    """
+    c = model.test_class(test_class_string_list_prop=make())
+    assert c.test_class_string_list_prop == ["a", "b"]
+    c.test_class_string_list_prop = make()
+    assert c.test_class_string_list_prop == ["a", "b"]
+
+
+def test_extensible_set_value_key_error(model):
+    """
+    A KeyError raised while reading a value propagates and stores nothing
+    """
+    e = model.extensible_class()
+    with pytest.raises(KeyError):
+        e["http://example.org/shacl2code-test/link-class-link-list-prop"] = (
+            {}[k] for k in ["a"]
+        )
+    assert e._ext_data == {}
 
 
 @pytest.mark.parametrize(

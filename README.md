@@ -100,6 +100,30 @@ shacl2code generate \
    --output schema.json
 ```
 
+### Allowing JSS signatures
+
+The `--jss-signature` option allows a top-level property with
+[ITU-T X.590 JSON Signature Scheme (JSS)](https://www.itu.int/rec/T-REC-X.590)
+signatures in a document. Without this option, such a property is an error. The
+property must be a list, even for a single signature.
+
+The option takes the name of the property (`signatures` is recommended) and
+comes before the language:
+
+```shell
+shacl2code generate \
+    --input https://spdx.org/rdf/3.0.1/spdx-model.ttl \
+    --input https://spdx.org/rdf/3.0.1/spdx-json-serialize-annotations.ttl \
+    --context https://spdx.org/rdf/3.0.1/spdx-context.jsonld \
+    --jss-signature signatures \
+    jsonschema \
+    --output spdx-json-schema.json
+```
+
+The generated JSON Schema checks the structure of the signatures. The language
+bindings accept the property when reading a document, but they do not verify the
+signatures or include them when writing the document again.
+
 ## Developing
 
 Developing on `shacl2code` is best done using a virtual environment. You can
